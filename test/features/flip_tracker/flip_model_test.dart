@@ -144,9 +144,9 @@ void main() {
     group('dealRating', () {
       // taxRate=0 throughout for clean ROI = (salePrice - purchasePrice) / purchasePrice * 100
 
-      test('losingMoney when ROI < 0', () {
+      test('losing when ROI < 0', () {
         const model = FlipModel(purchasePrice: 100, salePrice: 50, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.losingMoney));
+        expect(model.dealRating, equals(DealRating.losing));
       });
 
       test('breakEven when ROI is 0–5%', () {
@@ -154,30 +154,30 @@ void main() {
         expect(model.dealRating, equals(DealRating.breakEven));
       });
 
-      test('okayDeal when ROI is 5–15%', () {
+      test('marginal when ROI is 5–15%', () {
         const model = FlipModel(purchasePrice: 100, salePrice: 110, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.okayDeal));
+        expect(model.dealRating, equals(DealRating.marginal));
       });
 
-      test('goodFlip when ROI is 15–30%', () {
+      test('profitable when ROI is 15–30%', () {
         const model = FlipModel(purchasePrice: 100, salePrice: 120, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.goodFlip));
+        expect(model.dealRating, equals(DealRating.profitable));
       });
 
-      test('amazingDeal when ROI is 30–50%', () {
+      test('strongDeal when ROI is 30–50%', () {
         const model = FlipModel(purchasePrice: 100, salePrice: 140, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.amazingDeal));
+        expect(model.dealRating, equals(DealRating.strongDeal));
       });
 
-      test('jackpot when ROI >= 50%', () {
+      test('exceptional when ROI >= 50%', () {
         const model = FlipModel(purchasePrice: 100, salePrice: 160, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.jackpot));
+        expect(model.dealRating, equals(DealRating.exceptional));
       });
 
-      test('jackpot boundary is exactly 50%', () {
-        // ROI = (50 / 100) * 100 = 50% → jackpot
+      test('exceptional boundary is exactly 50%', () {
+        // ROI = (50 / 100) * 100 = 50% → exceptional
         const model = FlipModel(purchasePrice: 100, salePrice: 150, taxRate: 0);
-        expect(model.dealRating, equals(DealRating.jackpot));
+        expect(model.dealRating, equals(DealRating.exceptional));
       });
     });
 

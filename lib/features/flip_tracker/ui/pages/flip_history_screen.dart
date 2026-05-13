@@ -1,35 +1,91 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/utils/number_format.dart';
+import '../../../settings/cubit/settings_cubit.dart';
+import '../../cubit/flip_draft_cubit.dart';
 import '../../cubit/flip_history_cubit.dart';
 import '../../models/flip_model.dart';
 import '../../models/flip_record.dart';
 import '../deal_rating_style.dart';
 
-class FlipHistoryScreen extends StatelessWidget {
+enum _SortMode { newest, highestProfit, highestRoi }
+
+class FlipHistoryScreen extends StatefulWidget {
   const FlipHistoryScreen({super.key});
 
   @override
+  State<FlipHistoryScreen> createState() => _FlipHistoryScreenState();
+}
+
+class _FlipHistoryScreenState extends State<FlipHistoryScreen> {
+  _SortMode _sortMode = _SortMode.newest;
+
+  List<FlipRecord> _applySort(List<FlipRecord> all) {
+    final result = List<FlipRecord>.from(all);
+    switch (_sortMode) {
+      case _SortMode.newest:
+        result.sort((a, b) => b.savedAt.compareTo(a.savedAt));
+      case _SortMode.highestProfit:
+        result.sort((a, b) => b.netProfit.compareTo(a.netProfit));
+      case _SortMode.highestRoi:
+        result.sort((a, b) => b.roi.compareTo(a.roi));
+    }
+    return result;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Flip History'),
-        centerTitle: true,
-      ),
-      body: BlocBuilder<FlipHistoryCubit, FlipHistoryState>(
+    return BlocBuilder<FlipHistoryCubit, FlipHistoryState>(
         builder: (context, state) {
-          final records = (state as FlipHistoryLoaded).records;
-          if (records.isEmpty) return const _EmptyState();
+          final all = (state as FlipHistoryLoaded).records;
+          if (all.isEmpty) return const _EmptyState();
+
+          final sorted = _applySort(all);
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _StatsCard(records: records),
+              // ── Sort bar ────────────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: SegmentedButton<_SortMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _SortMode.newest,
+                      label: Text('Newest'),
+                      icon: Icon(Icons.schedule, size: 14),
+                    ),
+                    ButtonSegment(
+                      value: _SortMode.highestProfit,
+                      label: Text('Top Profit'),
+                      icon: Icon(Icons.trending_up, size: 14),
+                    ),
+                    ButtonSegment(
+                      value: _SortMode.highestRoi,
+                      label: Text('Top ROI'),
+                      icon: Icon(Icons.percent, size: 14),
+                    ),
+                  ],
+                  selected: {_sortMode},
+                  onSelectionChanged: (s) =>
+                      setState(() => _sortMode = s.first),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+              // ── Stats card ───────────────────────────────────────────────
+              BlocBuilder<SettingsCubit, SettingsState>(
+                builder: (context, settings) =>
+                    _StatsCard(records: sorted, monthlyGoal: settings.monthlyGoal),
+              ),
+              // ── List ─────────────────────────────────────────────────────
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: records.length,
+                  itemCount: sorted.length,
                   itemBuilder: (context, index) {
-                    final record = records[index];
+                    final record = sorted[index];
                     return _FlipTile(
                       record: record,
                       onDelete: () =>
@@ -42,30 +98,14 @@ class FlipHistoryScreen extends StatelessWidget {
             ],
           );
         },
-      ),
     );
   }
 
   void _showDetails(BuildContext context, FlipRecord record) {
-    final category = record.category;
     final profitColor =
         record.netProfit >= 0 ? Colors.greenAccent : Colors.redAccent;
 
-    // Re-derive deal rating from stored ROI
-    DealRating rating;
-    if (record.roi < 0) {
-      rating = DealRating.losingMoney;
-    } else if (record.roi < 5) {
-      rating = DealRating.breakEven;
-    } else if (record.roi < 15) {
-      rating = DealRating.okayDeal;
-    } else if (record.roi < 30) {
-      rating = DealRating.goodFlip;
-    } else if (record.roi < 50) {
-      rating = DealRating.amazingDeal;
-    } else {
-      rating = DealRating.jackpot;
-    }
+    final rating = _ratingFromRoi(record.roi);
 
     final date = record.savedAt;
     final dateLabel =
@@ -106,10 +146,8 @@ class FlipHistoryScreen extends StatelessWidget {
                   // Title row
                   Row(
                     children: [
-                      Text(
-                        category.emoji,
-                        style: const TextStyle(fontSize: 28),
-                      ),
+                      const Icon(Icons.sell_outlined,
+                          size: 28, color: Colors.white54),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -142,7 +180,8 @@ class FlipHistoryScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: rating.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: rating.color.withValues(alpha: 0.5)),
+                      border: Border.all(
+                          color: rating.color.withValues(alpha: 0.5)),
                     ),
                     child: Text(
                       rating.label,
@@ -201,6 +240,18 @@ class FlipHistoryScreen extends StatelessWidget {
                       value: formatPercent(record.roi),
                       valueColor: rating.color),
                   const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      context.read<FlipDraftCubit>().setDraft(record);
+                    },
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('Calculate Again'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () {
                       Navigator.pop(sheetContext);
@@ -251,64 +302,138 @@ class FlipHistoryScreen extends StatelessWidget {
   }
 }
 
+DealRating _ratingFromRoi(double roi) {
+  if (roi < 0) return DealRating.losing;
+  if (roi < 5) return DealRating.breakEven;
+  if (roi < 15) return DealRating.marginal;
+  if (roi < 30) return DealRating.profitable;
+  if (roi < 50) return DealRating.strongDeal;
+  return DealRating.exceptional;
+}
+
 // ─── Stats card ───────────────────────────────────────────────────────────────
 
 class _StatsCard extends StatelessWidget {
   final List<FlipRecord> records;
+  final double? monthlyGoal;
 
-  const _StatsCard({required this.records});
+  const _StatsCard({required this.records, this.monthlyGoal});
 
   double get _totalProfit =>
       records.fold(0.0, (sum, r) => sum + r.netProfit);
 
   double get _avgRoi =>
-      records.isEmpty ? 0.0 : records.fold(0.0, (sum, r) => sum + r.roi) / records.length;
+      records.isEmpty
+          ? 0.0
+          : records.fold(0.0, (sum, r) => sum + r.roi) / records.length;
 
-  FlipCategory get _bestCategory {
-    final counts = <FlipCategory, int>{};
-    for (final r in records) {
-      counts[r.category] = (counts[r.category] ?? 0) + 1;
-    }
-    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  double _thisMonthProfit() {
+    final now = DateTime.now();
+    return records
+        .where((r) =>
+            r.savedAt.year == now.year && r.savedAt.month == now.month)
+        .fold(0.0, (sum, r) => sum + r.netProfit);
   }
 
   @override
   Widget build(BuildContext context) {
     final totalProfit = _totalProfit;
     final avgRoi = _avgRoi;
-    final bestCat = _bestCategory;
     final profitColor =
         totalProfit >= 0 ? Colors.greenAccent : Colors.redAccent;
     final roiColor = avgRoi >= 0 ? Colors.greenAccent : Colors.redAccent;
 
+    final goal = monthlyGoal;
+    final monthProfit = goal != null ? _thisMonthProfit() : 0.0;
+    final progress = goal != null ? (monthProfit / goal).clamp(0.0, 1.0) : 0.0;
+    final goalMet = goal != null && monthProfit >= goal;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white10),
       ),
-      child: Row(
+      child: Column(
         children: [
-          _StatCell(
-            label: 'TOTAL FLIPS',
-            value: '${records.length}',
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
+            child: Row(
+              children: [
+                _StatCell(
+                  label: 'TOTAL FLIPS',
+                  value: '${records.length}',
+                ),
+                _StatCell(
+                  label: 'TOTAL PROFIT',
+                  value: formatCurrency(totalProfit),
+                  valueColor: profitColor,
+                ),
+                _StatCell(
+                  label: 'AVG ROI',
+                  value: formatPercent(avgRoi),
+                  valueColor: roiColor,
+                ),
+              ],
+            ),
           ),
-          _StatCell(
-            label: 'TOTAL PROFIT',
-            value: formatCurrency(totalProfit),
-            valueColor: profitColor,
-          ),
-          _StatCell(
-            label: 'AVG ROI',
-            value: formatPercent(avgRoi),
-            valueColor: roiColor,
-          ),
-          _StatCell(
-            label: 'TOP CATEGORY',
-            value: '${bestCat.emoji} ${bestCat.label}',
-          ),
+          if (goal != null) ...[
+            const Divider(color: Colors.white10, height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'THIS MONTH',
+                        style: const TextStyle(
+                          fontSize: 9,
+                          letterSpacing: 1.2,
+                          color: Colors.white38,
+                        ),
+                      ),
+                      Text(
+                        goalMet
+                            ? 'GOAL MET'
+                            : '${formatCurrency(monthProfit)} of ${formatCurrency(goal)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: goalMet ? Colors.greenAccent : Colors.white60,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      backgroundColor: Colors.white10,
+                      valueColor: AlwaysStoppedAnimation(
+                        goalMet ? Colors.greenAccent : Colors.blueAccent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    goalMet
+                        ? '+${formatCurrency(monthProfit - goal)} over goal'
+                        : '${formatCurrency(goal - monthProfit)} remaining',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.white38,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -412,7 +537,8 @@ class _FlipTile extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading: CircleAvatar(
           backgroundColor: Colors.white.withValues(alpha: 0.08),
-          child: Text(record.category.emoji),
+          child: const Icon(Icons.sell_outlined,
+              size: 20, color: Colors.white54),
         ),
         title: Text(
           record.title,

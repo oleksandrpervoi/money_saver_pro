@@ -56,3 +56,7 @@ android/*.keystore
 
 # Environment / secrets
 .env
+
+# IDE / tool metadata
+.metadata
+.claude/

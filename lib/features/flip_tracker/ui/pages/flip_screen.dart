@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/utils/number_format.dart';
 import '../../cubit/flip_cubit.dart';
@@ -58,14 +59,9 @@ class _FlipViewState extends State<_FlipView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Flip Calculator'),
-        centerTitle: true,
-      ),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: BlocListener<FlipCubit, FlipState>(
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: BlocListener<FlipCubit, FlipState>(
           listenWhen: (prev, curr) =>
               prev is FlipInitial && curr is FlipCalculated,
           listener: (context, state) => _scrollToResults(),
@@ -89,7 +85,6 @@ class _FlipViewState extends State<_FlipView> {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -104,6 +99,37 @@ class _FlipResults extends StatelessWidget {
   String _breakEvenLabel(double value) =>
       value == double.infinity ? 'N/A (100% fee)' : formatCurrency(value);
 
+  void _shareFlip(BuildContext context) {
+    final rating = state.dealRating;
+
+    final lines = [
+      rating.label,
+      '',
+      'Purchase:      ${formatCurrency(state.model.purchasePrice)}',
+      if (state.model.expenses > 0)
+        'Expenses:      ${formatCurrency(state.model.expenses)}',
+      'Sale Price:    ${formatCurrency(state.model.salePrice)}',
+      if (state.taxPaid > 0)
+        'Fees / Tax:    ${formatCurrency(state.taxPaid)}',
+      '',
+      'NET PROFIT:    ${formatCurrency(state.netProfit)}',
+      'ROI:           ${formatPercent(state.roi)}',
+      'Profit Margin: ${formatPercent(state.margin)}',
+      '',
+      'Calculated with Money Saver Pro',
+    ];
+
+    final box = context.findRenderObject() as RenderBox?;
+    SharePlus.instance.share(
+      ShareParams(
+        text: lines.join('\n'),
+        subject: 'Flip result — ${formatCurrency(state.netProfit)} profit',
+        sharePositionOrigin:
+            box != null ? box.localToGlobal(Offset.zero) & box.size : null,
+      ),
+    );
+  }
+
   void _onSaveTap(BuildContext context) {
     final historyCubit = context.read<FlipHistoryCubit>();
     if (historyCubit.count >= _freeTierLimit) {
@@ -114,9 +140,8 @@ class _FlipResults extends StatelessWidget {
   }
 
   void _showSaveSheet(BuildContext context, FlipHistoryCubit historyCubit) {
-    final category = state.category;
     final titleController = TextEditingController(
-      text: '${category.emoji} ${category.label}',
+      text: state.dealRating.label,
     );
 
     showModalBottomSheet<void>(
@@ -166,7 +191,7 @@ class _FlipResults extends StatelessWidget {
                     child: FilledButton(
                       onPressed: () async {
                         final title = titleController.text.trim().isEmpty
-                            ? '${category.emoji} ${category.label}'
+                            ? state.dealRating.label
                             : titleController.text.trim();
                         final record = FlipRecord.fromModel(
                           id: const Uuid().v4(),
@@ -292,6 +317,7 @@ class _FlipResults extends StatelessWidget {
               children: [
                 _MetricRow(
                   label: 'Gross Profit',
+                  hint: 'Total income before taxes and fees',
                   value: formatCurrency(state.grossProfit),
                   valueColor:
                       state.grossProfit >= 0 ? Colors.white : Colors.redAccent,
@@ -299,23 +325,27 @@ class _FlipResults extends StatelessWidget {
                 const _Divider(),
                 _MetricRow(
                   label: 'Tax / Fees Paid',
+                  hint: 'Amount deducted from sale (taxes, platform fees)',
                   value: formatCurrency(state.taxPaid),
                   valueColor: Colors.orangeAccent,
                 ),
                 const _Divider(),
                 _MetricRow(
                   label: 'ROI',
+                  hint: 'Return on investment — profit relative to money invested',
                   value: formatPercent(state.roi),
                   valueColor: state.dealRating.color,
                 ),
                 const _Divider(),
                 _MetricRow(
                   label: 'Profit Margin',
+                  hint: 'How much of the sale price is your profit',
                   value: formatPercent(state.margin),
                 ),
                 const _Divider(),
                 _MetricRow(
                   label: 'Break-Even Price',
+                  hint: 'Minimum sale price to avoid losing money',
                   value: _breakEvenLabel(state.breakEven),
                   valueColor: Colors.white60,
                 ),
@@ -324,6 +354,17 @@ class _FlipResults extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        // Share button
+        OutlinedButton.icon(
+          onPressed: () => _shareFlip(context),
+          icon: const Icon(Icons.share_outlined),
+          label: const Text('Share Result'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+            side: const BorderSide(color: Colors.white24),
+          ),
+        ),
+        const SizedBox(height: 10),
         // Save button — adapts to FREE tier usage
         BlocBuilder<FlipHistoryCubit, FlipHistoryState>(
           builder: (context, historyState) {
@@ -391,57 +432,17 @@ class _FlipResults extends StatelessWidget {
   }
 }
 
-// ─── Deal Rating Banner with JACKPOT pulse animation ──────────────────────────
+// ─── Deal Rating Banner ───────────────────────────────────────────────────────
 
-class _DealRatingBanner extends StatefulWidget {
+class _DealRatingBanner extends StatelessWidget {
   final DealRating rating;
 
   const _DealRatingBanner({required this.rating});
 
   @override
-  State<_DealRatingBanner> createState() => _DealRatingBannerState();
-}
-
-class _DealRatingBannerState extends State<_DealRatingBanner>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    _pulse = Tween<double>(begin: 0.55, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-    if (widget.rating.isJackpot) _controller.repeat(reverse: true);
-  }
-
-  @override
-  void didUpdateWidget(_DealRatingBanner oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.rating.isJackpot) {
-      _controller.repeat(reverse: true);
-    } else {
-      _controller
-        ..stop()
-        ..value = 1.0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final color = widget.rating.color;
-    final banner = Container(
+    final color = rating.color;
+    return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
       decoration: BoxDecoration(
@@ -449,27 +450,31 @@ class _DealRatingBannerState extends State<_DealRatingBanner>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color, width: 2),
       ),
-      child: Text(
-        widget.rating.label,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-          color: color,
-          letterSpacing: 1.2,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            rating.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: color,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            rating.subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: color.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
       ),
     );
-
-    if (widget.rating.isJackpot) {
-      return AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, child) =>
-            Opacity(opacity: _pulse.value, child: child),
-        child: banner,
-      );
-    }
-    return banner;
   }
 }
 
@@ -477,18 +482,36 @@ class _DealRatingBannerState extends State<_DealRatingBanner>
 
 class _MetricRow extends StatelessWidget {
   final String label;
+  final String hint;
   final String value;
   final Color? valueColor;
 
-  const _MetricRow({required this.label, required this.value, this.valueColor});
+  const _MetricRow({
+    required this.label,
+    required this.hint,
+    required this.value,
+    this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label,
-            style: const TextStyle(color: Colors.white70, fontSize: 14)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: const TextStyle(color: Colors.white70, fontSize: 14)),
+              Text(hint,
+                  style: TextStyle(
+                      color: Colors.grey.shade500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.normal)),
+            ],
+          ),
+        ),
         Text(
           value,
           style: TextStyle(

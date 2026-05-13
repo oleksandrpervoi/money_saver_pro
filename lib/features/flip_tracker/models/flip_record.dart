@@ -27,7 +27,7 @@ class FlipRecord extends HiveObject {
   final double flatFee;
 
   @HiveField(7)
-  final int categoryIndex; // FlipCategory.index — avoids storing enum directly
+  final int categoryIndex; // kept for Hive backward-compat; no longer used in UI
 
   @HiveField(8)
   final DateTime savedAt;
@@ -52,8 +52,6 @@ class FlipRecord extends HiveObject {
     required this.roi,
   });
 
-  FlipCategory get category => FlipCategory.values[categoryIndex];
-
   factory FlipRecord.fromModel({
     required String id,
     required String title,
@@ -67,7 +65,7 @@ class FlipRecord extends HiveObject {
       expenses: model.expenses,
       taxRate: model.taxRate,
       flatFee: model.flatFee,
-      categoryIndex: model.category.index,
+      categoryIndex: 0,
       savedAt: DateTime.now(),
       netProfit: model.netProfit,
       roi: model.roi,

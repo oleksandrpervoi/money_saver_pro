@@ -18,7 +18,6 @@ class FlipCubit extends Cubit<FlipState> {
         margin: model.margin,
         breakEven: model.breakEvenPrice,
         dealRating: model.dealRating,
-        category: model.category,
       ));
     } else {
       emit(FlipInitial());

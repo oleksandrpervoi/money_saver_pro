@@ -17,7 +17,6 @@ class FlipCalculated extends FlipState {
   final double margin;
   final double breakEven;
   final DealRating dealRating;
-  final FlipCategory category;
 
   const FlipCalculated({
     required this.model,
@@ -28,10 +27,9 @@ class FlipCalculated extends FlipState {
     required this.margin,
     required this.breakEven,
     required this.dealRating,
-    required this.category,
   });
 
   @override
   List<Object> get props =>
-      [model, grossProfit, taxPaid, netProfit, roi, margin, breakEven, dealRating, category];
+      [model, grossProfit, taxPaid, netProfit, roi, margin, breakEven, dealRating];
 }

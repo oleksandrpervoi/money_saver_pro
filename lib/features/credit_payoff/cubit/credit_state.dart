@@ -1,21 +1,6 @@
 part of 'credit_cubit.dart';
 
-class PaymentSlot extends Equatable {
-  final DateTime date;
-  final double interest;
-  final double principal;
-  final double remainingBalance;
-
-  const PaymentSlot({
-    required this.date,
-    required this.interest,
-    required this.principal,
-    required this.remainingBalance,
-  });
-
-  @override
-  List<Object> get props => [date, interest, principal, remainingBalance];
-}
+enum LoanCalcMode { byPayment, byTerm }
 
 abstract class CreditState extends Equatable {
   const CreditState();
@@ -27,20 +12,25 @@ class CreditInitial extends CreditState {}
 class CreditLoading extends CreditState {}
 
 class CreditCalculated extends CreditState {
+  final LoanCalcMode mode;
   final double monthlyPayment;
   final double totalPayment;
   final double totalInterest;
-  final List<PaymentSlot> schedule;
+  final int payoffMonths;
+  final DateTime payoffDate;
 
   const CreditCalculated({
+    required this.mode,
     required this.monthlyPayment,
     required this.totalPayment,
     required this.totalInterest,
-    required this.schedule,
+    required this.payoffMonths,
+    required this.payoffDate,
   });
 
   @override
-  List<Object> get props => [monthlyPayment, totalPayment, totalInterest, schedule];
+  List<Object> get props =>
+      [mode, monthlyPayment, totalPayment, totalInterest, payoffMonths, payoffDate];
 }
 
 class CreditError extends CreditState {

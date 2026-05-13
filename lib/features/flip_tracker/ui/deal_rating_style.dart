@@ -4,37 +4,52 @@ import '../models/flip_model.dart';
 extension DealRatingStyle on DealRating {
   String get label {
     switch (this) {
-      case DealRating.losingMoney:
-        return '💀 LOSING MONEY';
+      case DealRating.losing:
+        return 'LOSING';
       case DealRating.breakEven:
-        return '⚠️ BREAK EVEN';
-      case DealRating.okayDeal:
-        return '👌 OKAY DEAL';
-      case DealRating.goodFlip:
-        return '🔥 GOOD FLIP';
-      case DealRating.amazingDeal:
-        return '💎 AMAZING DEAL';
-      case DealRating.jackpot:
-        return '🚀 JACKPOT';
+        return 'BREAK EVEN';
+      case DealRating.marginal:
+        return 'MARGINAL';
+      case DealRating.profitable:
+        return 'PROFITABLE';
+      case DealRating.strongDeal:
+        return 'STRONG DEAL';
+      case DealRating.exceptional:
+        return 'EXCEPTIONAL';
     }
   }
 
   Color get color {
     switch (this) {
-      case DealRating.losingMoney:
+      case DealRating.losing:
         return Colors.redAccent;
       case DealRating.breakEven:
-        return Colors.amber;
-      case DealRating.okayDeal:
-        return Colors.lightGreenAccent;
-      case DealRating.goodFlip:
-        return Colors.greenAccent;
-      case DealRating.amazingDeal:
+        return Colors.blueGrey;
+      case DealRating.marginal:
+        return Colors.lightBlue;
+      case DealRating.profitable:
+        return Colors.lightGreen;
+      case DealRating.strongDeal:
         return Colors.green;
-      case DealRating.jackpot:
-        return const Color(0xFFFFD700); // gold
+      case DealRating.exceptional:
+        return Colors.green.shade700;
     }
   }
 
-  bool get isJackpot => this == DealRating.jackpot;
+  String get subtitle {
+    switch (this) {
+      case DealRating.losing:
+        return "You're losing money on this deal";
+      case DealRating.breakEven:
+        return 'Barely profitable — consider negotiating';
+      case DealRating.marginal:
+        return 'Small profit — risky deal';
+      case DealRating.profitable:
+        return 'Solid profit margin';
+      case DealRating.strongDeal:
+        return 'Excellent profit on this flip';
+      case DealRating.exceptional:
+        return 'Outstanding return — great deal';
+    }
+  }
 }

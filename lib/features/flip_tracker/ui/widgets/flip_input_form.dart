@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../cubit/flip_cubit.dart';
+import '../../cubit/flip_draft_cubit.dart';
 import '../../models/flip_model.dart';
 import '../../models/flip_platform.dart';
+import '../../../settings/cubit/settings_cubit.dart';
 
 class FlipInputForm extends StatefulWidget {
   const FlipInputForm({super.key});
@@ -18,9 +20,38 @@ class _FlipInputFormState extends State<FlipInputForm> {
   final _expensesController = TextEditingController();
   final _taxController = TextEditingController();
 
-  FlipCategory _selectedCategory = FlipCategory.other;
   FlipPlatform? _selectedPlatform;
   double _flatFee = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final defaultPlatform =
+          context.read<SettingsCubit>().state.defaultPlatform;
+      if (defaultPlatform != null && mounted) {
+        _onPlatformSelected(defaultPlatform);
+      }
+    });
+  }
+
+  void _applyDraft(FlipDraftCubit draftCubit) {
+    final record = draftCubit.state.record;
+    if (record == null) return;
+    setState(() {
+      _purchaseController.text = record.purchasePrice.toStringAsFixed(2);
+      _saleController.text = record.salePrice.toStringAsFixed(2);
+      _expensesController.text =
+          record.expenses > 0 ? record.expenses.toStringAsFixed(2) : '';
+      _taxController.text = record.taxRate > 0
+          ? record.taxRate.toStringAsFixed(1)
+          : '';
+      _flatFee = record.flatFee;
+      _selectedPlatform = null; // show fees as manual
+    });
+    draftCubit.clearDraft();
+    _onChanged();
+  }
 
   void _onChanged() {
     final model = FlipModel(
@@ -29,7 +60,6 @@ class _FlipInputFormState extends State<FlipInputForm> {
       expenses: double.tryParse(_expensesController.text) ?? 0,
       taxRate: double.tryParse(_taxController.text) ?? 0,
       flatFee: _flatFee,
-      category: _selectedCategory,
     );
     context.read<FlipCubit>().calculate(model);
   }
@@ -99,7 +129,11 @@ class _FlipInputFormState extends State<FlipInputForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return BlocListener<FlipDraftCubit, FlipDraftState>(
+      listenWhen: (prev, curr) => curr.record != null && prev.record == null,
+      listener: (context, state) =>
+          _applyDraft(context.read<FlipDraftCubit>()),
+      child: Card(
       elevation: 0,
       color: Colors.white.withValues(alpha: 0.05),
       shape: RoundedRectangleBorder(
@@ -113,28 +147,6 @@ class _FlipInputFormState extends State<FlipInputForm> {
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             children: [
-              // ── Category ────────────────────────────────────────────────
-              DropdownButtonFormField<FlipCategory>(
-                initialValue: _selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  prefixIcon: Icon(Icons.category_outlined),
-                  border: OutlineInputBorder(),
-                ),
-                items: FlipCategory.values.map((cat) {
-                  return DropdownMenuItem(
-                    value: cat,
-                    child: Text('${cat.emoji}  ${cat.label}'),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _selectedCategory = value);
-                    _onChanged();
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
               // ── Purchase Price ───────────────────────────────────────────
               TextFormField(
                 controller: _purchaseController,
@@ -222,6 +234,8 @@ class _FlipInputFormState extends State<FlipInputForm> {
           ),
         ),
       ),
+      ),
     );
   }
 }
+
