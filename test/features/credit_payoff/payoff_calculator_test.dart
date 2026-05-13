@@ -56,19 +56,19 @@ void main() {
     // ── formatDate ───────────────────────────────────────────────────────────
 
     group('formatDate', () {
-      test('formats date as DD.MM.YYYY', () {
+      test('formats date as MM/DD/YYYY', () {
         final date = DateTime(2024, 3, 15);
-        expect(PayoffCalculator.formatDate(date), equals('15.03.2024'));
+        expect(PayoffCalculator.formatDate(date), equals('03/15/2024'));
       });
 
       test('pads single-digit day and month with leading zero', () {
         final date = DateTime(2025, 1, 9);
-        expect(PayoffCalculator.formatDate(date), equals('09.01.2025'));
+        expect(PayoffCalculator.formatDate(date), equals('01/09/2025'));
       });
 
       test('formats last day of year correctly', () {
         final date = DateTime(2026, 12, 31);
-        expect(PayoffCalculator.formatDate(date), equals('31.12.2026'));
+        expect(PayoffCalculator.formatDate(date), equals('12/31/2026'));
       });
     });
   });
