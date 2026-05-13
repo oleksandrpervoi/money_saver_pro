@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../cubit/settings_cubit.dart';
 import '../../../flip_tracker/cubit/flip_history_cubit.dart';
 import '../../../flip_tracker/models/flip_platform.dart';
+import '../../../flip_tracker/ui/pages/flip_history_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -11,18 +12,20 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: const [
-          _SectionHeader('Calculator Defaults'),
-          _DefaultPlatformTile(),
-          SizedBox(height: 24),
-          _SectionHeader('Goals'),
-          _MonthlyGoalTile(),
-          SizedBox(height: 24),
-          _SectionHeader('History'),
-          _ClearHistoryTile(),
-          SizedBox(height: 24),
-          _SectionHeader('About'),
-          _AboutTile(),
+      children: [
+          const _SectionHeader('Calculator Defaults'),
+          const _DefaultPlatformTile(),
+          const SizedBox(height: 24),
+          const _SectionHeader('Goals'),
+          const _MonthlyGoalTile(),
+          const SizedBox(height: 24),
+          const _SectionHeader('History'),
+          _ViewHistoryTile(),
+          const SizedBox(height: 8),
+          const _ClearHistoryTile(),
+          const SizedBox(height: 24),
+          const _SectionHeader('About'),
+          const _AboutTile(),
       ],
     );
   }
@@ -218,6 +221,53 @@ class _MonthlyGoalTileState extends State<_MonthlyGoalTile> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ─── View history ─────────────────────────────────────────────────────────────
+
+class _ViewHistoryTile extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: Colors.white.withValues(alpha: 0.05),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.white10),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.history, color: Colors.blueAccent),
+        title: const Text('View Flip History'),
+        subtitle: const Text(
+          'All saved flips and monthly stats.',
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+        onTap: () {
+          final historyCubit = context.read<FlipHistoryCubit>();
+          final settingsCubit = context.read<SettingsCubit>();
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => MultiBlocProvider(
+                providers: [
+                  BlocProvider.value(value: historyCubit),
+                  BlocProvider.value(value: settingsCubit),
+                ],
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: const Text('Flip History'),
+                    centerTitle: true,
+                  ),
+                  body: const FlipHistoryScreen(),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -12,6 +12,7 @@ void main() {
     Hive.registerAdapter(FlipRecordAdapter());
     await Hive.openBox<FlipRecord>('flip_records');
     await Hive.openBox('settings');
+    await Hive.openBox('household');
   });
 
   tearDownAll(() async {

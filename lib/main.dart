@@ -8,8 +8,8 @@ import 'features/flip_tracker/cubit/flip_draft_cubit.dart';
 import 'features/flip_tracker/cubit/flip_history_cubit.dart';
 import 'features/flip_tracker/models/flip_record.dart';
 import 'features/flip_tracker/repositories/flip_repository.dart';
-import 'features/flip_tracker/ui/pages/flip_history_screen.dart';
 import 'features/flip_tracker/ui/pages/flip_screen.dart';
+import 'features/household/ui/pages/household_screen.dart';
 import 'features/settings/cubit/settings_cubit.dart';
 import 'features/settings/ui/pages/settings_screen.dart';
 
@@ -21,6 +21,7 @@ Future<void> main() async {
   Hive.registerAdapter(FlipRecordAdapter());
   await Hive.openBox<FlipRecord>('flip_records');
   await Hive.openBox('settings');
+  await Hive.openBox('household');
 
   if (!kIsWeb) FlutterNativeSplash.remove();
   runApp(const MoneySaverApp());
@@ -70,16 +71,16 @@ class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
   static const List<Widget> _screens = <Widget>[
+    HouseholdScreen(),
     FlipScreen(),
     CreditScreen(),
-    FlipHistoryScreen(),
     SettingsScreen(),
   ];
 
   static const List<String> _titles = [
+    'Household Budget',
     'Flip Calculator',
     'Loans',
-    'History',
     'Settings',
   ];
 
@@ -92,7 +93,7 @@ class _MainScreenState extends State<MainScreen> {
     return BlocListener<FlipDraftCubit, FlipDraftState>(
       listenWhen: (prev, curr) => curr.record != null && prev.record == null,
       listener: (context, state) {
-        setState(() => _selectedIndex = 0);
+        setState(() => _selectedIndex = 1);
       },
       child: Scaffold(
         appBar: AppBar(
@@ -107,6 +108,11 @@ class _MainScreenState extends State<MainScreen> {
           indicatorColor: Colors.blueGrey.withValues(alpha: 0.4),
           destinations: const [
             NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Household',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.attach_money),
               selectedIcon: Icon(Icons.attach_money),
               label: 'Flips',
@@ -115,11 +121,6 @@ class _MainScreenState extends State<MainScreen> {
               icon: Icon(Icons.credit_card_outlined),
               selectedIcon: Icon(Icons.credit_card),
               label: 'Loans',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.history_outlined),
-              selectedIcon: Icon(Icons.history),
-              label: 'History',
             ),
             NavigationDestination(
               icon: Icon(Icons.settings_outlined),

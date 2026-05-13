@@ -34,12 +34,18 @@ features/<feature>/
 
 ## Features
 
-**Debt & Credit** (`credit_payoff`): Calculates amortization schedules (monthly payment, total interest, per-month breakdown). Currently `main.dart` wires in `CreditPayoffScreen` (a self-contained `StatefulWidget` under `screens/` that calls `PayoffCalculator` directly — **not** the BLoC-based `CreditScreen` under `ui/pages/`). The BLoC version (`CreditCubit` + `CreditScreen`) is fully built but unused in the live app.
+**Navigation order**: Household (0) → Flips (1) → Loans (2) → Settings (3). History was removed from the nav bar; it's accessible via Settings → "View Flip History".
 
-**Flips** (`flip_tracker`): Buy/resell profit calculator — tracks purchase price, expenses, sale price, and tax/fees to compute net profit, ROI, margin, and a deal rating. `FlipCubit` and `FlipInputForm` are built; the active `FlipScreen` currently shows a "Coming Soon" placeholder.
+**Household Budget** (`household`): Monthly/annual household expense tracker with 5 sections (Housing, Utilities, Transportation, Food, Custom). Persists via untyped Hive box `'household'` using `toMap()`/`fromMap()` — no codegen. `HouseholdCubit` debounces saves (600ms). `HouseholdScreen` wraps a `_HouseholdBody` StatefulWidget that holds all TextEditingControllers and syncs to the cubit on change.
+
+**Loans** (`credit_payoff`): Two-mode loan calculator — "Monthly Payment" (given a payment, compute payoff time) and "Payoff Time" (given a term, compute required payment). Uses `CreditCubit` + `CreditScreen` (BLoC). `PayoffCalculator` handles amortization math.
+
+**Flips** (`flip_tracker`): Buy/resell profit calculator. `FlipRecord` stored in typed Hive box `flip_records` (typeId: 0, codegen via `flip_record.g.dart`). History screen (`FlipHistoryScreen`) accessible from Settings. `FlipDraftCubit` acts as message bus from History → Calculator ("Calculate Again").
 
 ## Key notes
 
-- **Dual credit implementations**: `screens/credit_payoff_screen.dart` (active, no BLoC) vs `ui/pages/credit_screen.dart` (BLoC, not wired). `lib_backup_20260512_162541/` preserves the previous `main.dart` that used the BLoC version.
-- **Environment variables**: loaded via `flutter_dotenv`. See `.env.example` for required keys (`API_KEY`, `ENVIRONMENT`). The `.env` file must exist at the project root; it is gitignored.
+- **Single Scaffold**: Only `MainScreen` owns a `Scaffold`. All child screens return plain widgets (no nested Scaffold) to avoid Flutter web NavigationBar hiding bug.
+- **Hive boxes**: `flip_records` (typed, FlipRecord adapter), `settings` (untyped), `household` (untyped). All three must be opened in `main()` and in `setUpAll` of `widget_test.dart`.
+- **`part of` pattern**: State files (e.g. `credit_state.dart`, `household_state.dart`) use `part of` — import the cubit file, never the state file directly.
 - **Theme**: Material 3, dark, seeded from `Colors.blueGrey`. Applied globally in `main.dart`.
+- **Web deployment**: GitHub Actions → GitHub Pages. URL: `https://oleksandrpervoi.github.io/money_severpro/`
