@@ -21,9 +21,8 @@ class HouseholdCubit extends Cubit<HouseholdState> {
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close() {
     _debounce?.cancel();
-    await _repo.save(state.budget);
     return super.close();
   }
 }
